@@ -42,12 +42,44 @@ CREATE TABLE IF NOT EXISTS order_items (
     discounted_price REAL,
     PRIMARY KEY (order_sn, line)
 );
+CREATE TABLE IF NOT EXISTS products (
+    item_id INTEGER PRIMARY KEY,
+    shop_id INTEGER NOT NULL,
+    item_name TEXT,
+    item_sku TEXT,
+    item_status TEXT,
+    category_id INTEGER,
+    create_time INTEGER,
+    update_time INTEGER
+);
+CREATE TABLE IF NOT EXISTS product_models (
+    item_id INTEGER NOT NULL REFERENCES products(item_id),
+    model_id INTEGER NOT NULL,  -- 0 = produk tanpa varian
+    model_name TEXT,
+    sku TEXT,
+    model_status TEXT,
+    currency TEXT,
+    original_price REAL,
+    current_price REAL,
+    available_stock INTEGER,
+    reserved_stock INTEGER,
+    seller_stock INTEGER,
+    shopee_stock INTEGER,
+    PRIMARY KEY (item_id, model_id)
+);
 """
 
 ORDER_FIELDS = (
     "order_sn", "order_status", "create_time", "update_time", "pay_time", "ship_by_date",
     "currency", "total_amount", "cod", "payment_method", "shipping_carrier",
     "cancel_by", "cancel_reason",
+)
+PRODUCT_FIELDS = (
+    "item_id", "item_name", "item_sku", "item_status", "category_id", "create_time", "update_time",
+)
+MODEL_FIELDS = (
+    "model_id", "model_name", "sku", "model_status", "currency", "original_price", "current_price",
+    "available_stock", "reserved_stock", "seller_stock", "shopee_stock",
 )
 
 
@@ -115,3 +147,25 @@ class Store:
                         for line, item in enumerate(order.get("item_list") or [], 1)
                     ],
                 )
+
+    def save_products(self, shop_id, listed_ids, products):
+        """Simpan `products` [(item, models)] dan buang produk yang tidak ada di `listed_ids`."""
+        with self.transaction():
+            saved = {row[0] for row in self.db.execute(
+                "SELECT item_id FROM products WHERE shop_id = ?", (shop_id,)
+            )}
+            stale = (saved - set(listed_ids)) | {item["item_id"] for item, _ in products}
+            for table in ("product_models", "products"):
+                self.db.executemany(f"DELETE FROM {table} WHERE item_id = ?", [(i,) for i in stale])
+            for item, models in products:
+                self._insert("products", {"shop_id": shop_id, **{f: item.get(f) for f in PRODUCT_FIELDS}})
+                for model in models:
+                    self._insert("product_models", {
+                        "item_id": item["item_id"], **{f: model[f] for f in MODEL_FIELDS},
+                    })
+
+    def _insert(self, table, row):
+        self.db.execute(
+            f"INSERT INTO {table} ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})",
+            list(row.values()),
+        )

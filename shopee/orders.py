@@ -1,7 +1,5 @@
-import csv
 import time
 from dataclasses import dataclass, field
-from datetime import datetime
 
 DAY = 86400
 WINDOW = 15 * DAY  # batas rentang waktu get_order_list
@@ -81,40 +79,3 @@ def sync(client, store, days=None, now=None):
     if not result.warnings:
         store.save_synced_to(shop_id, now)
     return result
-
-
-def _local(timestamp):
-    return datetime.fromtimestamp(timestamp).strftime("%Y-%m-%d %H:%M:%S") if timestamp else ""
-
-
-def export_csv(store, folder):
-    """Dua file terpisah, supaya total order tidak terhitung dobel per barang."""
-    folder.mkdir(parents=True, exist_ok=True)
-    queries = {
-        "orders.csv": (
-            "SELECT order_sn, order_status, create_time, pay_time, ship_by_date, update_time, currency, "
-            "total_amount, cod, payment_method, shipping_carrier, cancel_by, cancel_reason "
-            "FROM orders ORDER BY create_time DESC, order_sn"
-        ),
-        "order_items.csv": (
-            "SELECT i.order_sn, o.order_status, o.create_time, i.sku, i.item_name, i.model_name, "
-            "i.quantity, i.original_price, i.discounted_price "
-            "FROM order_items i JOIN orders o USING (order_sn) "
-            "ORDER BY o.create_time DESC, i.order_sn, i.line"
-        ),
-    }
-    paths = []
-    for name, query in queries.items():
-        cursor = store.db.execute(query)
-        header = [column[0] for column in cursor.description]
-        path = folder / name
-        with path.open("w", newline="", encoding="utf-8-sig") as file:  # BOM supaya Excel benar
-            writer = csv.writer(file)
-            writer.writerow(header)
-            for row in cursor:
-                writer.writerow([
-                    _local(value) if column.endswith(("_time", "_date")) else value
-                    for column, value in zip(header, row)
-                ])
-        paths.append(path)
-    return paths

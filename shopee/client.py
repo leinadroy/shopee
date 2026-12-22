@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 REFRESH_MARGIN = 300  # perbarui token 5 menit sebelum habis
 MAX_ATTEMPTS = 4
-RETRYABLE = {"error_rate_limit", "error_server", "error_network", "network"}
+RETRYABLE = {"error_rate_limit", "error_server", "error_inner", "error_network", "network"}
 
 
 class ShopeeError(Exception):
@@ -122,7 +122,7 @@ class Client:
             query.get("access_token", ""), query.get("shop_id", ""),
         )
         request = urllib.request.Request(
-            f"{self.config.api_host}{path}?{urlencode({**(params or {}), **query})}",
+            f"{self.config.api_host}{path}?{urlencode({**(params or {}), **query}, doseq=True)}",
             data=json.dumps(body).encode() if body is not None else None,
             headers={"Content-Type": "application/json"},
             method=method,

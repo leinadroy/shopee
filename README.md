@@ -1,8 +1,8 @@
-# Shopee: tarik order toko sendiri
+# Shopee: tarik order dan produk toko sendiri
 
-Program baris perintah untuk menarik order dari toko Shopee milik sendiri lewat [Shopee Open API v2](https://open.shopee.com/), menyimpannya ke SQLite, dan mengekspornya ke CSV.
+Program baris perintah untuk menarik order dan daftar produk dari toko Shopee milik sendiri lewat [Shopee Open API v2](https://open.shopee.com/), menyimpannya ke SQLite, dan mengekspornya ke CSV.
 
-Program ini hanya membaca order dan tidak mengubah apa pun di toko.
+Program ini hanya membaca data dan tidak mengubah apa pun di toko.
 
 > **Status:** lulus tes terhadap server Shopee tiruan. Belum diuji ke sandbox atau toko asli.
 >
@@ -12,6 +12,7 @@ Program ini hanya membaca order dan tidak mengubah apa pun di toko.
 
 - Menghubungkan toko lewat link otorisasi Shopee, dengan pembaruan token otomatis saat program dijalankan.
 - Menarik order baru dan yang berubah sejak sinkron terakhir, tanpa data dobel.
+- Menarik daftar produk beserta varian, SKU, harga, dan stok.
 - Mengulang otomatis saat terkena rate limit atau gangguan server.
 - Mengekspor ke CSV yang bisa dibuka di Excel.
 - Tidak menarik nama, telepon, dan alamat pembeli.
@@ -41,7 +42,10 @@ Program ini hanya membaca order dan tidak mengubah apa pun di toko.
 |---|---|
 | `python -m shopee orders` | Tarik order baru/berubah sejak sinkron terakhir (pertama kali: 15 hari) |
 | `python -m shopee orders --days 90` | Tarik minimal 90 hari ke belakang |
-| `python -m shopee export` | Tulis `export/orders.csv` (per order) dan `export/order_items.csv` (per barang) |
+| `python -m shopee products` | Tarik semua produk dan tampilkan 30 baris pertama |
+| `python -m shopee export` | Tulis `export/orders.csv` (per order), `export/order_items.csv` (per barang), dan `export/products.csv` (per varian) |
+
+`products` selalu mengambil keadaan terbaru semua produk. Produk yang sudah dihapus dari toko ikut hilang dari database.
 
 Data tersimpan di `data/sandbox.db` atau `data/live.db`, sesuai `SHOPEE_ENV`.
 
@@ -57,7 +61,9 @@ Refresh token berlaku 30 hari. Kalau program tidak dijalankan selama itu, ulangi
 |---|---|
 | `shopee/config.py` | Membaca `.env` dan memilih host sandbox/live |
 | `shopee/client.py` | Signature, otorisasi, token, dan panggilan API |
-| `shopee/orders.py` | Sinkron order dan ekspor CSV |
+| `shopee/orders.py` | Sinkron order |
+| `shopee/products.py` | Sinkron produk, varian, harga, dan stok |
+| `shopee/export.py` | Ekspor CSV |
 | `shopee/store.py` | Database SQLite |
 | `tests/` | Tes dengan server Shopee tiruan |
 | `docs/shopee-open-api-notes.md` | [Catatan Shopee Open API](docs/shopee-open-api-notes.md) |
